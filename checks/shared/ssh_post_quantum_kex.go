@@ -20,7 +20,7 @@ import (
 const sshNoShell = "/nonexistent/paretosecurity-no-shell"
 
 // postQuantumKexFamilies are the hybrid post-quantum key exchange families
-// OpenSSH ships: ML-KEM (10.0 and later) and sntrup761 (9.0 and later).
+// OpenSSH ships: ML-KEM (9.9 and later) and sntrup761 (9.0 and later).
 var postQuantumKexFamilies = []string{"mlkem", "sntrup761"}
 
 // SSHPostQuantumKex checks that the SSH client prefers a post-quantum key
