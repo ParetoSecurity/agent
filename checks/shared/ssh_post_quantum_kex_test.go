@@ -2,7 +2,6 @@ package shared
 
 import (
 	"errors"
-	"os/exec"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,10 +26,19 @@ const (
 	kexMLKEMOnlyFirst = "mlkem768x25519-sha256,ecdh-sha2-nistp256,sntrup761x25519-sha512@openssh.com"
 )
 
-func sshG(kex string) func() (string, error) {
-	return func() (string, error) {
-		return "host pareto-probe.invalid\r\nforwardagent no\nkexalgorithms " + kex + "\nxkexalgorithms " + kexClassical + "\n", nil
-	}
+func kexConfig(kex string) string {
+	return defaultSSHConfig + "kexalgorithms " + kex + "\nxkexalgorithms " + kexClassical + "\n"
+}
+
+func TestSSHPostQuantumKex_Metadata(t *testing.T) {
+	kex := SSHPostQuantumKex{}
+	assert.Equal(t, "SSH prefers post-quantum key exchange", kex.Name())
+	assert.Equal(t, "d71104d6-3508-48b5-aae1-4b60e37ffde2", kex.UUID())
+	assert.Equal(t, "SSH prefers post-quantum key exchange", kex.PassedMessage())
+	assert.Equal(t, "SSH prefers classical key exchange", kex.FailedMessage())
+	assert.Equal(t, "SSH prefers classical key exchange", kex.Status())
+	assert.False(t, kex.RequiresRoot())
+	assert.False(t, kex.Passed())
 }
 
 func TestSSHPostQuantumKex_Run(t *testing.T) {
@@ -44,63 +52,55 @@ func TestSSHPostQuantumKex_Run(t *testing.T) {
 		{"OpenSSH 9 defaults", kexOpenSSH9, true, "SSH prefers post-quantum key exchange"},
 		{"macOS 26 with the fix", kexMacOS26Fixed, true, "SSH prefers post-quantum key exchange"},
 		{"only post-quantum", "mlkem768x25519-sha256", true, "SSH prefers post-quantum key exchange"},
-		{"stock macOS 26", kexMacOS26, false, "SSH prefers the classical ecdh-sha2-nistp256 key exchange over post-quantum"},
+		{"stock macOS 26", kexMacOS26, false, "KexAlgorithms prefers the classical ecdh-sha2-nistp256 for all hosts"},
 		{"ML-KEM first, sntrup761 behind classical", kexMLKEMOnlyFirst, false,
-			"SSH prefers the classical ecdh-sha2-nistp256 key exchange over post-quantum"},
+			"KexAlgorithms prefers the classical ecdh-sha2-nistp256 for all hosts"},
 		{"no post-quantum algorithm", kexClassical, false,
-			"The SSH client offers no post-quantum key exchange, update OpenSSH to 9.0 or later"},
+			"ssh offers no post-quantum key exchange, update OpenSSH to 9.0 or later"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			check := &SSHPostQuantumKex{SSHConfig: sshG(tt.kex)}
-			require.NoError(t, check.Run())
-			assert.Equal(t, tt.passed, check.Passed())
-			assert.Equal(t, tt.status, check.Status())
+			kex := SSHPostQuantumKex{sshConfigFixture(kexConfig(tt.kex), nil)}
+			require.NoError(t, kex.Run())
+			assert.Equal(t, tt.passed, kex.Passed())
+			assert.Equal(t, tt.status, kex.Status())
 		})
 	}
 }
 
-func TestSSHPostQuantumKex_RunErrors(t *testing.T) {
-	failing := &SSHPostQuantumKex{SSHConfig: func() (string, error) { return "", errors.New("ssh -G failed") }}
+func TestSSHPostQuantumKex_RunResetsState(t *testing.T) {
+	kex := SSHPostQuantumKex{sshConfigFixture(kexConfig(kexMacOS26), nil)}
+	require.NoError(t, kex.Run())
+	assert.False(t, kex.Passed())
+
+	kex.RunCommand = func(string, ...string) (string, error) { return kexConfig(kexOpenSSH10), nil }
+	require.NoError(t, kex.Run())
+	assert.True(t, kex.Passed())
+	assert.Equal(t, kex.PassedMessage(), kex.Status())
+}
+
+func TestSSHPostQuantumKex_Errors(t *testing.T) {
+	failing := SSHPostQuantumKex{sshConfigFixture("", errors.New("exit status 255"))}
 	assert.Error(t, failing.Run())
 	assert.False(t, failing.Passed())
-	assert.Equal(t, "Could not read the SSH client configuration", failing.Status())
+	assert.Contains(t, failing.Status(), "could not read the SSH client configuration")
 
-	for _, output := range []string{"", "forwardagent no\n", "kexalgorithms \n", "Warning: kexalgorithms " + kexOpenSSH10} {
-		missing := &SSHPostQuantumKex{SSHConfig: func() (string, error) { return output, nil }}
+	for _, output := range []string{defaultSSHConfig, defaultSSHConfig + "kexalgorithms \n", defaultSSHConfig + "Warning: kexalgorithms " + kexOpenSSH10} {
+		missing := SSHPostQuantumKex{sshConfigFixture(output, nil)}
 		assert.Error(t, missing.Run(), output)
 		assert.False(t, missing.Passed(), output)
+		assert.Equal(t, "ssh did not report KexAlgorithms", missing.Status(), output)
 	}
 }
 
-func TestSSHPostQuantumKex_RunResetsState(t *testing.T) {
-	check := &SSHPostQuantumKex{SSHConfig: sshG(kexMacOS26)}
-	require.NoError(t, check.Run())
-	assert.False(t, check.Passed())
-
-	check.SSHConfig = sshG(kexOpenSSH10)
-	require.NoError(t, check.Run())
-	assert.True(t, check.Passed())
-	assert.Equal(t, check.PassedMessage(), check.Status())
-}
-
 func TestSSHPostQuantumKex_IsRunnable(t *testing.T) {
-	installed := &SSHPostQuantumKex{LookPath: func(string) (string, error) { return "/usr/bin/ssh", nil }}
+	installed := SSHPostQuantumKex{sshConfigFixture(kexConfig(kexOpenSSH10), nil)}
 	assert.True(t, installed.IsRunnable())
 
-	missing := &SSHPostQuantumKex{LookPath: func(string) (string, error) { return "", exec.ErrNotFound }}
+	missing := SSHPostQuantumKex{sshClientConfig{
+		LookPath: func(string) (string, error) { return "", errors.New("not found") },
+	}}
 	assert.False(t, missing.IsRunnable())
-	assert.Equal(t, "OpenSSH client is not installed", missing.Status())
-}
-
-func TestSSHPostQuantumKex_Metadata(t *testing.T) {
-	check := &SSHPostQuantumKex{}
-	assert.Equal(t, "SSH prefers post-quantum key exchange", check.Name())
-	assert.Equal(t, "01f4364d-fb92-4c1c-9a5e-d6b7bf736c8d", check.UUID())
-	assert.Equal(t, "SSH prefers post-quantum key exchange", check.PassedMessage())
-	assert.Equal(t, "SSH prefers classical key exchange", check.FailedMessage())
-	assert.Equal(t, "SSH prefers classical key exchange", check.Status())
-	assert.False(t, check.RequiresRoot())
-	assert.False(t, check.Passed())
+	assert.Equal(t, "ssh is not installed", missing.Status())
 }
