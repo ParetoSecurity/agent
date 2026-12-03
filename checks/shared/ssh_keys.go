@@ -29,6 +29,12 @@ func (f *SSHKeys) hasPassword(privateKeyPath string) bool {
 	}
 
 	_, err = ssh.ParsePrivateKey(keyBytes)
+	if err != nil {
+		// ML-DSA hybrid keys cannot be parsed, with or without a passphrase
+		if cipher, keyType, ok := opensshPrivateKeyInfo(keyBytes); ok && isMLDSAHybridKeyType(keyType) {
+			return cipher != "none"
+		}
+	}
 	return err != nil // if error occurs, key likely has password or it's FIDO2 managed key
 }
 
