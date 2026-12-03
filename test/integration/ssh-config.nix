@@ -4,6 +4,7 @@ let
 
   forwardingUUID = "9ff5e3d6-8d56-4c86-9767-b792a856569d";
   hostKeysUUID = "79c330c4-5365-4070-b0bd-ffdbd32cca49";
+  kexUUID = "d71104d6-3508-48b5-aae1-4b60e37ffde2";
 in
 {
   name = "SSH Config";
@@ -35,6 +36,15 @@ in
         services.paretosecurity.enable = true;
         programs.ssh.extraConfig = "StrictHostKeyChecking no";
       };
+
+    # /etc/ssh/ssh_config only offers a classical key exchange
+    classicalkex =
+      { ... }:
+      {
+        imports = [ (users { }) ];
+        services.paretosecurity.enable = true;
+        programs.ssh.extraConfig = "KexAlgorithms curve25519-sha256";
+      };
   };
 
   testScript = ''
@@ -49,6 +59,8 @@ in
     forwarding_fail = "  • Access Security: SSH agent is not forwarded to all hosts > [FAIL] ForwardAgent is set to yes for all hosts\n"
     hostkeys_ok = "  • Access Security: SSH verifies host keys > [OK] SSH verifies host keys\n"
     hostkeys_fail = "  • Access Security: SSH verifies host keys > [FAIL] StrictHostKeyChecking is disabled for all hosts\n"
+    kex_ok = "  • Access Security: SSH prefers post-quantum key exchange > [OK] SSH prefers post-quantum key exchange\n"
+    kex_fail = "  • Access Security: SSH prefers post-quantum key exchange > [FAIL] ssh offers no post-quantum key exchange, update OpenSSH to 9.0 or later\n"
 
     # Test 1: stock client passes both checks
     expect(check(defaults, "${forwardingUUID}"), forwarding_ok)
@@ -73,5 +85,9 @@ in
     # Test 5: system wide StrictHostKeyChecking no fails only the host key check
     expect(check(nohostkeys, "${forwardingUUID}"), forwarding_ok)
     expect(check(nohostkeys, "${hostKeysUUID}"), hostkeys_fail)
+
+    # Test 6: the stock client prefers post-quantum key exchange, a classical only list fails
+    expect(check(forwarding, "${kexUUID}"), kex_ok)
+    expect(check(classicalkex, "${kexUUID}"), kex_fail)
   '';
 }

@@ -155,6 +155,8 @@ jobs:
           docker exec -u alice runner paretosecurity config disable 2e46c89a-5461-4865-a92e-3b799c12034a  # firewall
           # TODO: remove once a release skips the unused certifi cacert.pem shipped on Debian 12 / Ubuntu 22.04 / 24.04
           docker exec -u alice runner paretosecurity config disable 9af95e09-1aa3-464b-8c32-d760c21e7f51  # compromised CA
+          # OpenSSH before 9.0 (Ubuntu 22.04) does not prefer a post-quantum key exchange by default
+          docker exec -u alice runner paretosecurity config disable d71104d6-3508-48b5-aae1-4b60e37ffde2  # post-quantum kex
 
           # Run checks
           docker exec -u alice runner paretosecurity check
