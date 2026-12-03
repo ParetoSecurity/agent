@@ -10,6 +10,7 @@ var All = []Claim{
 	{"Access Security", []check.Check{
 		&shared.SSHKeys{},
 		&shared.SSHKeysAlgo{},
+		&shared.SSHPostQuantumKex{},
 		&shared.SSHAgentForwarding{},
 		&shared.SSHHostKeyVerification{},
 		&checks.PasswordManagerCheck{},

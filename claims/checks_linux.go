@@ -13,6 +13,7 @@ var All = []Claim{
 		&checks.PasswordToUnlock{},
 		&shared.SSHKeys{},
 		&shared.SSHKeysAlgo{},
+		&shared.SSHPostQuantumKex{},
 		&shared.SSHAgentForwarding{},
 		&shared.SSHHostKeyVerification{},
 		&checks.SudoRequiresPassword{},
