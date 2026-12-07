@@ -74,7 +74,25 @@ jobs:
       actions: read
       pull-requests: write
     steps:
+    - name: Check coverage baseline
+      id: baseline
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        TARGET_BRANCH: ${{ github.base_ref }}
+      run: |
+        run_id=$(gh run list --workflow unit.yml --branch "$TARGET_BRANCH" --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+        available=false
+        if [ -n "$run_id" ]; then
+          available=$(gh api "repos/$GH_REPO/actions/runs/$run_id/artifacts" --jq 'any(.artifacts[]; .name == "code-coverage" and .expired == false)')
+        fi
+        echo "available=$available" >> "$GITHUB_OUTPUT"
+        if [ "$available" != true ]; then
+          echo "::notice::Coverage comparison skipped: the target branch has no available coverage artifact."
+          echo "Coverage comparison skipped because the target branch coverage artifact is missing or expired. Unit tests and the coverage threshold still run in the Tests job." >> "$GITHUB_STEP_SUMMARY"
+        fi
     - uses: teamniteo/go-coverage-report@v3
+      if: steps.baseline.outputs.available == 'true'
       with:
         coverage-artifact-name: "code-coverage"
         coverage-file-name: "coverage.txt"
