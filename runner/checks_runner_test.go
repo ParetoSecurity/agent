@@ -303,7 +303,11 @@ func TestInFlightChecks_TracksRunningChecks(t *testing.T) {
 		started:    make(chan struct{}),
 		release:    make(chan struct{}),
 	}
-	quick := &DummyCheck{name: "Quick Check", runnable: true, passedVal: true, uuid: "quick-uuid"}
+	quick := &BlockingCheck{
+		DummyCheck: DummyCheck{name: "Quick Check", runnable: true, passedVal: true, uuid: "quick-uuid"},
+		started:    make(chan struct{}),
+		release:    make(chan struct{}),
+	}
 	claimsToRun := []claims.Claim{{Title: "Test Claim", Checks: []check.Check{blocking, quick}}}
 
 	done := make(chan struct{})
@@ -313,13 +317,15 @@ func TestInFlightChecks_TracksRunningChecks(t *testing.T) {
 	}()
 
 	<-blocking.started
+	<-quick.started
+	close(quick.release)
 	// The quick check may still be finishing; wait until only the hanging one is left.
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) && len(InFlightChecks()) != 1 {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if got := InFlightChecks(); len(got) != 1 || got[0] != "Test Claim: Hanging Check" {
-		t.Fatalf("expected only the hanging check in flight, got %v", got)
+		t.Errorf("expected only the hanging check in flight, got %v", got)
 	}
 
 	close(blocking.release)

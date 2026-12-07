@@ -41,22 +41,22 @@ func TestPackageManagerSupplyChain_IsRunnable(t *testing.T) {
 func TestPackageManagerSupplyChain_RunPassesWithProtectedConfigs(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".npmrc"), `
-min-release-age=7
+min-release-age=2
 save-exact=true
 `)
 	writeFile(t, filepath.Join(home, ".yarnrc.yml"), `
-npmMinimalAgeGate: 10080
+npmMinimalAgeGate: 2880
 `)
 	writeFile(t, filepath.Join(home, ".config", "pnpm", "config.yaml"), `
-minimumReleaseAge: 10080
+minimumReleaseAge: 2880
 `)
 	writeFile(t, filepath.Join(home, ".bunfig.toml"), `
 [install]
-minimumReleaseAge = 604800
+minimumReleaseAge = 172800
 `)
 	writeFile(t, filepath.Join(home, ".config", "uv", "uv.toml"), `
 [pip]
-exclude-newer = "7 days"
+exclude-newer = "2 days"
 `)
 	writeFile(t, filepath.Join(home, ".pypirc"), `
 [pypi]
@@ -72,7 +72,7 @@ username = __token__
 		"~/.yarnrc.yml delays Yarn package releases",
 		filepath.Join(home, ".config", "pnpm", "config.yaml")+" delays pnpm package releases",
 		"~/.bunfig.toml delays Bun package releases",
-		filepath.Join(home, ".config", "uv", "uv.toml")+" excludes Python packages newer than 7 days",
+		filepath.Join(home, ".config", "uv", "uv.toml")+" excludes Python packages newer than 2 days",
 		"~/.pypirc has no plaintext credentials",
 	), check.Status())
 }
@@ -80,23 +80,23 @@ username = __token__
 func TestPackageManagerSupplyChain_RunFailsWithUnprotectedConfigs(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".npmrc"), `
-min-release-age=6
-minimum-release-age=10079
+min-release-age=1
+minimum-release-age=2879
 save-exact=false
 `)
 	writeFile(t, filepath.Join(home, ".yarnrc.yml"), `
-npmMinimalAgeGate: 10079
+npmMinimalAgeGate: 2879
 `)
 	writeFile(t, filepath.Join(home, ".config", "pnpm", "config.yaml"), `
-minimumReleaseAge: 10079
+minimumReleaseAge: 2879
 `)
 	writeFile(t, filepath.Join(home, ".bunfig.toml"), `
 [install]
-minimumReleaseAge = 604799
+minimumReleaseAge = 172799
 `)
 	writeFile(t, filepath.Join(home, ".config", "uv", "uv.toml"), `
 [pip]
-exclude-newer = "6d"
+exclude-newer = "1d"
 `)
 	writeFile(t, filepath.Join(home, ".pypirc"), `
 [pypi]
@@ -108,12 +108,12 @@ password = pypi-secret
 
 	assert.False(t, check.Passed())
 	assert.Equal(t, stringsJoin(
-		"~/.npmrc release age is below 7 days; set either min-release-age >= 7 or minimum-release-age >= 10080",
+		"~/.npmrc release age is below 2 days; set either min-release-age >= 2 or minimum-release-age >= 2880",
 		"~/.npmrc save-exact is not enabled",
-		"~/.yarnrc.yml npmMinimalAgeGate is below 7 days; set it to at least 7d or 10080",
-		filepath.Join(home, ".config", "pnpm", "config.yaml")+" minimumReleaseAge is below 10080 minutes",
-		"~/.bunfig.toml minimumReleaseAge is below 604800 seconds",
-		filepath.Join(home, ".config", "uv", "uv.toml")+" exclude-newer is below 7 days; set it to at least 7 days",
+		"~/.yarnrc.yml npmMinimalAgeGate is below 2 days; set it to at least 2d or 2880",
+		filepath.Join(home, ".config", "pnpm", "config.yaml")+" minimumReleaseAge is below 2880 minutes",
+		"~/.bunfig.toml minimumReleaseAge is below 172800 seconds",
+		filepath.Join(home, ".config", "uv", "uv.toml")+" exclude-newer is below 2 days; set it to at least 2 days",
 		"~/.pypirc contains plaintext credentials",
 	), check.Status())
 }
@@ -121,7 +121,7 @@ password = pypi-secret
 func TestPackageManagerSupplyChain_RunPassesWithMinimumReleaseAgeOnly(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".npmrc"), `
-minimum-release-age=10080
+minimum-release-age=2880
 save-exact=true
 `)
 	check := testPackageManagerSupplyChain(home, nil, nil)
@@ -135,7 +135,7 @@ save-exact=true
 func TestPackageManagerSupplyChain_RunPassesWithMinimumReleaseAgeOnlyAndOldNpm(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".npmrc"), `
-minimum-release-age=10080
+minimum-release-age=2880
 save-exact=true
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"npm": true})
@@ -150,7 +150,7 @@ save-exact=true
 func TestPackageManagerSupplyChain_RunFailsWithUnsupportedNpmVersion(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".npmrc"), `
-min-release-age=7
+min-release-age=2
 save-exact=true
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"npm": true})
@@ -165,7 +165,7 @@ save-exact=true
 func TestPackageManagerSupplyChain_RunFailsWithPrereleaseNpmVersion(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".npmrc"), `
-min-release-age=7
+min-release-age=2
 save-exact=true
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"npm": true})
@@ -180,7 +180,7 @@ save-exact=true
 func TestPackageManagerSupplyChain_RunFailsWithUnknownNpmVersion(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".npmrc"), `
-min-release-age=7
+min-release-age=2
 save-exact=true
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"npm": true})
@@ -195,7 +195,7 @@ save-exact=true
 func TestPackageManagerSupplyChain_RunPassesWithSupportedNpmVersion(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".npmrc"), `
-min-release-age=7
+min-release-age=2
 save-exact=true
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"npm": true})
@@ -210,7 +210,7 @@ save-exact=true
 func TestPackageManagerSupplyChain_ReadsNpmVersionThroughRunner(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".npmrc"), `
-min-release-age=7
+min-release-age=2
 save-exact=true
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"npm": true})
@@ -259,10 +259,10 @@ func TestPackageManagerSupplyChain_RunFailsWhenBinaryConfigIsMissing(t *testing.
 func TestPackageManagerSupplyChain_RunUsesActivePnpmConfig(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".config", "pnpm", "config.yaml"), `
-minimumReleaseAge: 10079
+minimumReleaseAge: 2879
 `)
 	writeFile(t, filepath.Join(home, ".config", "pnpm", "rc"), `
-minimum-release-age=10080
+minimum-release-age=2880
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"pnpm": true})
 
@@ -302,7 +302,7 @@ func TestPackageManagerSupplyChain_RunUsesUvXdgConfigHome(t *testing.T) {
 	uvConfig := filepath.Join(configHome, "uv", "uv.toml")
 	writeFile(t, uvConfig, `
 [pip]
-exclude-newer = "7 days"
+exclude-newer = "2 days"
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"uv": true})
 	check.Getenv = func(name string) string {
@@ -315,20 +315,20 @@ exclude-newer = "7 days"
 	require.NoError(t, check.Run())
 
 	assert.True(t, check.Passed())
-	assert.Equal(t, uvConfig+" excludes Python packages newer than 7 days", check.Status())
+	assert.Equal(t, uvConfig+" excludes Python packages newer than 2 days", check.Status())
 }
 
 func TestPackageManagerSupplyChain_RunAcceptsTopLevelUvExcludeNewer(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".config", "uv", "uv.toml"), `
-exclude-newer = "7 days"
+exclude-newer = "2 days"
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"uv": true})
 
 	require.NoError(t, check.Run())
 
 	assert.True(t, check.Passed())
-	assert.Equal(t, filepath.Join(home, ".config", "uv", "uv.toml")+" excludes Python packages newer than 7 days", check.Status())
+	assert.Equal(t, filepath.Join(home, ".config", "uv", "uv.toml")+" excludes Python packages newer than 2 days", check.Status())
 }
 
 func TestPackageManagerSupplyChain_RunUsesExplicitTopLevelUvExcludeNewer(t *testing.T) {
@@ -337,14 +337,14 @@ func TestPackageManagerSupplyChain_RunUsesExplicitTopLevelUvExcludeNewer(t *test
 exclude-newer = "0d"
 
 [pip]
-exclude-newer = "7d"
+exclude-newer = "2d"
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"uv": true})
 
 	require.NoError(t, check.Run())
 
 	assert.False(t, check.Passed())
-	assert.Equal(t, filepath.Join(home, ".config", "uv", "uv.toml")+" exclude-newer is below 7 days; set it to at least 7 days", check.Status())
+	assert.Equal(t, filepath.Join(home, ".config", "uv", "uv.toml")+" exclude-newer is below 2 days; set it to at least 2 days", check.Status())
 }
 
 func TestPackageManagerSupplyChain_PnpmConfigPath(t *testing.T) {
@@ -400,7 +400,7 @@ func TestPackageManagerSupplyChain_RunUsesPnpmXdgConfigHomeRc(t *testing.T) {
 	configHome := filepath.Join(home, "xdg")
 	pnpmConfig := filepath.Join(configHome, "pnpm", "rc")
 	writeFile(t, pnpmConfig, `
-minimum-release-age=10080
+minimum-release-age=2880
 `)
 	check := testPackageManagerSupplyChain(home, nil, map[string]bool{"pnpm": true})
 	check.Getenv = func(name string) string {

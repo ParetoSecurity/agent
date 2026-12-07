@@ -19,7 +19,7 @@
   };
 
   testScript = ''
-    protected.succeed("printf 'min-release-age=7\\nminimum-release-age=10080\\nsave-exact=true\\n' > /root/.npmrc")
+    protected.succeed("printf 'min-release-age=2\\nminimum-release-age=2880\\nsave-exact=true\\n' > /root/.npmrc")
 
     out = protected.succeed("paretosecurity check --only 61bf7ef7-a3ee-4d66-a859-49c3ebeb1e7f")
     expected = (

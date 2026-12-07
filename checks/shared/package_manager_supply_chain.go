@@ -12,9 +12,9 @@ import (
 	sharedG "github.com/ParetoSecurity/agent/shared"
 )
 
-const minReleaseAgeSeconds = 7 * 24 * 60 * 60
-const minReleaseAgeMinutes = 7 * 24 * 60
-const minReleaseAgeDays = 7
+const minReleaseAgeSeconds = minReleaseAgeDays * 24 * 60 * 60
+const minReleaseAgeMinutes = minReleaseAgeDays * 24 * 60
+const minReleaseAgeDays = 2
 
 type packageManagerConfig struct {
 	paths      []string
@@ -244,7 +244,7 @@ func (p *PackageManagerSupplyChain) configs() []packageManagerConfig {
 			binaries:   []string{"uv"},
 			validate:   validateUv,
 			missing:    firstConfigPathMissing,
-			passDetail: func(path string) string { return path + " excludes Python packages newer than 7 days" },
+			passDetail: func(path string) string { return path + " excludes Python packages newer than 2 days" },
 		},
 		{
 			paths:      []string{filepath.Join(home, ".pypirc")},
@@ -656,8 +656,8 @@ func validateNpmrc(contents string) []string {
 	values := keyValuePairs(contents)
 	var failures []string
 
-	if integerValue(values["min-release-age"]) < 7 && integerValue(values["minimum-release-age"]) < minReleaseAgeMinutes {
-		failures = append(failures, "~/.npmrc release age is below 7 days; set either min-release-age >= 7 or minimum-release-age >= 10080")
+	if integerValue(values["min-release-age"]) < minReleaseAgeDays && integerValue(values["minimum-release-age"]) < minReleaseAgeMinutes {
+		failures = append(failures, "~/.npmrc release age is below 2 days; set either min-release-age >= 2 or minimum-release-age >= 2880")
 	}
 	if strings.ToLower(values["save-exact"]) != "true" {
 		failures = append(failures, "~/.npmrc save-exact is not enabled")
@@ -715,7 +715,7 @@ func versionComponents(version string) []int {
 func validateYarnrc(contents string) []string {
 	values := keyValuePairs(contents)
 	if yarnAgeGateSeconds(values["npmminimalagegate"]) < minReleaseAgeSeconds {
-		return []string{"~/.yarnrc.yml npmMinimalAgeGate is below 7 days; set it to at least 7d or 10080"}
+		return []string{"~/.yarnrc.yml npmMinimalAgeGate is below 2 days; set it to at least 2d or 2880"}
 	}
 	return nil
 }
@@ -727,7 +727,7 @@ func validatePnpmConfig(contents string, path string) []string {
 		releaseAge = integerValue(values["minimum-release-age"])
 	}
 	if releaseAge < minReleaseAgeMinutes {
-		return []string{path + " minimumReleaseAge is below 10080 minutes"}
+		return []string{path + " minimumReleaseAge is below 2880 minutes"}
 	}
 	return nil
 }
@@ -735,7 +735,7 @@ func validatePnpmConfig(contents string, path string) []string {
 func validateBunfig(contents string) []string {
 	values := scopedKeyValuePairs(contents)
 	if cooldownSeconds(values["install.minimumReleaseAge"]) < minReleaseAgeSeconds {
-		return []string{"~/.bunfig.toml minimumReleaseAge is below 604800 seconds"}
+		return []string{"~/.bunfig.toml minimumReleaseAge is below 172800 seconds"}
 	}
 	return nil
 }
@@ -746,18 +746,18 @@ func validateUv(contents string, path string) []string {
 	if !ok {
 		value = values["pip.exclude-newer"]
 	}
-	return durationCooldownFailures(value, path+" exclude-newer", "7 days")
+	return durationCooldownFailures(value, path+" exclude-newer", "2 days")
 }
 
 func validatePipConf(contents string, path string) []string {
 	value := keyValuePairs(contents)["uploaded-prior-to"]
 	switch {
 	case value == "":
-		return []string{path + " uploaded-prior-to is not set; set it to a duration like P7D"}
+		return []string{path + " uploaded-prior-to is not set; set it to a duration like P2D"}
 	case isAbsoluteTimestamp(value):
-		return []string{path + " uploaded-prior-to is an absolute timestamp that goes stale; set it to a duration like P7D"}
+		return []string{path + " uploaded-prior-to is an absolute timestamp that goes stale; set it to a duration like P2D"}
 	case iso8601DurationSeconds(value) < minReleaseAgeSeconds:
-		return []string{path + " uploaded-prior-to is below 7 days; set it to at least P7D"}
+		return []string{path + " uploaded-prior-to is below 2 days; set it to at least P2D"}
 	}
 	return nil
 }
@@ -765,7 +765,7 @@ func validatePipConf(contents string, path string) []string {
 func validatePoetryConfig(contents string, path string) []string {
 	values := scopedKeyValuePairs(contents)
 	if integerValue(values["solver.min-release-age"]) < minReleaseAgeDays {
-		return []string{path + " solver.min-release-age is below 7 days; set it to at least 7"}
+		return []string{path + " solver.min-release-age is below 2 days; set it to at least 2"}
 	}
 	return nil
 }
@@ -776,7 +776,7 @@ func validatePdmConfig(contents string, path string) []string {
 	if !ok {
 		value = values["strategy.exclude_newer"]
 	}
-	return durationCooldownFailures(value, path+" strategy.exclude-newer", "7d")
+	return durationCooldownFailures(value, path+" strategy.exclude-newer", "2d")
 }
 
 func validateCondarc(contents string, path string) []string {
@@ -786,9 +786,9 @@ func validateCondarc(contents string, path string) []string {
 		value, ok = values["exclude-newer"]
 	}
 	if !ok {
-		return []string{path + " exclude_newer is not set; set it to at least 7d"}
+		return []string{path + " exclude_newer is not set; set it to at least 2d"}
 	}
-	failures := durationCooldownFailures(value, path+" exclude_newer", "7d")
+	failures := durationCooldownFailures(value, path+" exclude_newer", "2d")
 	if len(failures) == 0 && strings.ToLower(values["solver"]) != "classic" {
 		failures = append(failures, path+" solver must be classic; the default solver does not support exclude_newer")
 	}
@@ -798,21 +798,21 @@ func validateCondarc(contents string, path string) []string {
 func validateBundleConfig(contents string, path string) []string {
 	// Bundler rejects anything that is not a whole number of days.
 	if integerValue(keyValuePairs(contents)["bundle_cooldown"]) < minReleaseAgeDays {
-		return []string{path + " BUNDLE_COOLDOWN is below 7 days; set it to at least 7 with bundle config set --global cooldown 7"}
+		return []string{path + " BUNDLE_COOLDOWN is below 2 days; set it to at least 2 with bundle config set --global cooldown 2"}
 	}
 	return nil
 }
 
 func validateHexConfig(contents string, path string) []string {
 	if hexCooldownSeconds(contents) < minReleaseAgeSeconds {
-		return []string{path + " cooldown is below 7 days; set it to at least 7d with mix hex.config cooldown 7d"}
+		return []string{path + " cooldown is below 2 days; set it to at least 2d with mix hex.config cooldown 2d"}
 	}
 	return nil
 }
 
 func validateMiseConfig(contents string, path string) []string {
 	values := scopedKeyValuePairs(contents)
-	return durationCooldownFailures(values["settings.minimum_release_age"], path+" settings.minimum_release_age", "7d")
+	return durationCooldownFailures(values["settings.minimum_release_age"], path+" settings.minimum_release_age", "2d")
 }
 
 // durationCooldownFailures validates settings that accept relative durations
@@ -824,7 +824,7 @@ func durationCooldownFailures(value string, setting string, hint string) []strin
 	case isAbsoluteTimestamp(value):
 		return []string{setting + " is an absolute timestamp that goes stale; set it to a relative duration like " + hint}
 	case cooldownSeconds(value) < minReleaseAgeSeconds:
-		return []string{setting + " is below 7 days; set it to at least " + hint}
+		return []string{setting + " is below 2 days; set it to at least " + hint}
 	}
 	return nil
 }
@@ -946,7 +946,7 @@ var durationUnitSeconds = map[string]int{
 	"m": 60, "minute": 60, "minutes": 60,
 	"h": 60 * 60, "hour": 60 * 60, "hours": 60 * 60,
 	"d": 24 * 60 * 60, "day": 24 * 60 * 60, "days": 24 * 60 * 60,
-	"w": minReleaseAgeSeconds, "week": minReleaseAgeSeconds, "weeks": minReleaseAgeSeconds,
+	"w": 7 * 24 * 60 * 60, "week": 7 * 24 * 60 * 60, "weeks": 7 * 24 * 60 * 60,
 	"mo": 30 * 24 * 60 * 60, "month": 30 * 24 * 60 * 60, "months": 30 * 24 * 60 * 60,
 }
 
@@ -969,7 +969,7 @@ func iso8601DurationSeconds(value string) int {
 		return 0
 	}
 	total := 0
-	for index, seconds := range []int{minReleaseAgeSeconds, 24 * 60 * 60, 60 * 60, 60, 1} {
+	for index, seconds := range []int{7 * 24 * 60 * 60, 24 * 60 * 60, 60 * 60, 60, 1} {
 		if amount, err := strconv.Atoi(match[index+1]); err == nil {
 			total += amount * seconds
 		}
