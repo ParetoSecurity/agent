@@ -2,7 +2,10 @@
 package shared
 
 import (
+	"bytes"
 	"crypto/rsa"
+	"encoding/base64"
+	"encoding/pem"
 
 	"os"
 	"path/filepath"
@@ -32,6 +35,9 @@ func (f *SSHKeysAlgo) isKeyStrong(path string) bool {
 	}
 
 	key, _, _, _, err := ssh.ParseAuthorizedKey(keyBytes)
+	if err != nil && isMLDSAHybridKeyType(authorizedKeyType(keyBytes)) {
+		return true // hybrid post-quantum key, only comes in one size
+	}
 	if err != nil {
 		log.WithError(err).Warn("Failed to parse public key")
 		return false
@@ -54,6 +60,79 @@ func (f *SSHKeysAlgo) isKeyStrong(path string) bool {
 		log.WithField("keyType", key.Type()).Warn("Unknown key type")
 		return false
 	}
+}
+
+// sshMLDSAHybridKeyTypes are the hybrid post-quantum keys ssh-keygen -t
+// mldsa44-ed25519 makes. OpenSSH 10.4 and 10.5 used the experimental
+// "@openssh.com" name, 10.6 dropped the suffix. golang.org/x/crypto/ssh
+// cannot parse either.
+var sshMLDSAHybridKeyTypes = []string{"ssh-mldsa44-ed25519", "ssh-mldsa44-ed25519@openssh.com"}
+
+func isMLDSAHybridKeyType(keyType string) bool {
+	for _, known := range sshMLDSAHybridKeyTypes {
+		if keyType == known {
+			return true
+		}
+	}
+	return false
+}
+
+// sshWireString reads the first length-prefixed string of an SSH wire blob.
+func sshWireString(blob []byte) (value string, rest []byte, ok bool) {
+	var field struct {
+		Value string
+		Rest  []byte `ssh:"rest"`
+	}
+	if err := ssh.Unmarshal(blob, &field); err != nil {
+		return "", nil, false
+	}
+	return field.Value, field.Rest, true
+}
+
+// authorizedKeyType returns the key type of a public key line whose type
+// golang.org/x/crypto/ssh does not know. The type named on the line has to
+// match the one inside the key blob, else it returns "".
+func authorizedKeyType(line []byte) string {
+	fields := strings.Fields(string(line))
+	if len(fields) < 2 {
+		return ""
+	}
+	blob, err := base64.StdEncoding.DecodeString(fields[1])
+	if err != nil {
+		return ""
+	}
+	keyType, _, ok := sshWireString(blob)
+	if !ok || keyType != fields[0] {
+		return ""
+	}
+	return keyType
+}
+
+// opensshPrivateKeyInfo reads the cipher and the type of the first key from
+// the unencrypted header of an OpenSSH private key file. The cipher is "none"
+// for a key without a passphrase.
+func opensshPrivateKeyInfo(keyBytes []byte) (cipher string, keyType string, ok bool) {
+	block, _ := pem.Decode(keyBytes)
+	if block == nil || block.Type != "OPENSSH PRIVATE KEY" {
+		return "", "", false
+	}
+	rest, found := bytes.CutPrefix(block.Bytes, []byte("openssh-key-v1\x00"))
+	if !found {
+		return "", "", false
+	}
+	var header struct {
+		Cipher     string
+		KdfName    string
+		KdfOptions string
+		NumKeys    uint32
+		PublicKey  []byte
+		Rest       []byte `ssh:"rest"`
+	}
+	if err := ssh.Unmarshal(rest, &header); err != nil {
+		return "", "", false
+	}
+	keyType, _, ok = sshWireString(header.PublicKey)
+	return header.Cipher, keyType, ok
 }
 
 // Run executes the check
