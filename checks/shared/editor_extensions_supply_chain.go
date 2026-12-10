@@ -12,7 +12,7 @@ import (
 	sharedG "github.com/ParetoSecurity/agent/shared"
 )
 
-const minExtensionCooldownHours = 7 * 24
+const minExtensionCooldownHours = minReleaseAgeDays * 24
 
 type editorConfig struct {
 	name string
@@ -389,7 +389,7 @@ func (e *EditorExtensionsSupplyChain) goos() string {
 }
 
 // validateEditorSettings passes when automatic extension updates are off, or
-// when the cooldown setting holds releases back for at least 7 days.
+// when the cooldown setting holds releases back for at least minExtensionCooldownHours.
 func validateEditorSettings(contents string, path string, setting string) []string {
 	if isExtensionAutoUpdateDisabled(contents) {
 		return nil
