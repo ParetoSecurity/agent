@@ -46,8 +46,8 @@ func TestEditorExtensionsSupplyChain_IsRunnableWithFlatpak(t *testing.T) {
 func TestEditorExtensionsSupplyChain_RunPassesWithCooldowns(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".config", "Code", "User", "settings.json"), `{
-	// Wait a week before updating extensions.
-	"extensions.autoUpdateDelay": 168,
+	// Wait two days before updating extensions.
+	"extensions.autoUpdateDelay": 48,
 }`)
 	writeFile(t, filepath.Join(home, ".config", "Cursor", "User", "settings.json"), `{
 	"extensions.installCooldownHours": 200
@@ -79,9 +79,9 @@ func TestEditorExtensionsSupplyChain_RunPassesWithAutoUpdateDisabled(t *testing.
 
 func TestEditorExtensionsSupplyChain_RunFailsWithShortOrMissingCooldown(t *testing.T) {
 	home := t.TempDir()
-	writeFile(t, filepath.Join(home, ".config", "Code", "User", "settings.json"), `{"extensions.autoUpdateDelay": 24}`)
+	writeFile(t, filepath.Join(home, ".config", "Code", "User", "settings.json"), `{"extensions.autoUpdateDelay": 47}`)
 	writeFile(t, filepath.Join(home, ".config", "Cursor", "User", "settings.json"), `{
-	// "extensions.installCooldownHours": 168,
+	// "extensions.installCooldownHours": 48,
 	"editor.fontSize": 14
 }`)
 	check := testEditorExtensionsSupplyChain(home, "linux", nil)
@@ -90,8 +90,8 @@ func TestEditorExtensionsSupplyChain_RunFailsWithShortOrMissingCooldown(t *testi
 
 	assert.False(t, check.Passed())
 	assert.Equal(t, stringsJoin(
-		"~/.config/Code/User/settings.json extensions.autoUpdateDelay is below 168 hours; set it to at least 168",
-		"~/.config/Cursor/User/settings.json extensions.installCooldownHours is not set; set it to at least 168 hours",
+		"~/.config/Code/User/settings.json extensions.autoUpdateDelay is below 48 hours; set it to at least 48",
+		"~/.config/Cursor/User/settings.json extensions.installCooldownHours is not set; set it to at least 48 hours",
 	), check.Status())
 }
 
@@ -110,7 +110,7 @@ func TestEditorExtensionsSupplyChain_RunFailsWhenInstalledWithoutSettings(t *tes
 
 func TestEditorExtensionsSupplyChain_VersionGate(t *testing.T) {
 	home := t.TempDir()
-	writeFile(t, filepath.Join(home, ".config", "Code", "User", "settings.json"), `{"extensions.autoUpdateDelay": 168}`)
+	writeFile(t, filepath.Join(home, ".config", "Code", "User", "settings.json"), `{"extensions.autoUpdateDelay": 48}`)
 
 	check := testEditorExtensionsSupplyChain(home, "linux", map[string]bool{"code": true})
 	check.Versions = map[string]string{"code": "1.124.2"}
@@ -131,7 +131,7 @@ func TestEditorExtensionsSupplyChain_VersionGate(t *testing.T) {
 
 func TestEditorExtensionsSupplyChain_FlatpakSettings(t *testing.T) {
 	home := t.TempDir()
-	writeFile(t, filepath.Join(home, ".var", "app", "com.vscodium.codium", "config", "VSCodium", "User", "settings.json"), `{"extensions.autoUpdateDelay": 168}`)
+	writeFile(t, filepath.Join(home, ".var", "app", "com.vscodium.codium", "config", "VSCodium", "User", "settings.json"), `{"extensions.autoUpdateDelay": 48}`)
 	check := testEditorExtensionsSupplyChain(home, "linux", nil)
 
 	require.NoError(t, check.Run())
@@ -143,7 +143,7 @@ func TestEditorExtensionsSupplyChain_FlatpakSettings(t *testing.T) {
 func TestEditorExtensionsSupplyChain_PlatformSettingsPaths(t *testing.T) {
 	home := t.TempDir()
 	appData := filepath.Join(home, "AppData", "Roaming")
-	writeFile(t, filepath.Join(appData, "Cursor", "User", "settings.json"), `{"extensions.installCooldownHours": 168}`)
+	writeFile(t, filepath.Join(appData, "Cursor", "User", "settings.json"), `{"extensions.installCooldownHours": 48}`)
 	check := testEditorExtensionsSupplyChain(home, "windows", nil)
 	check.AppDataDir = appData
 
@@ -152,7 +152,7 @@ func TestEditorExtensionsSupplyChain_PlatformSettingsPaths(t *testing.T) {
 	assert.Equal(t, "~/AppData/Roaming/Cursor/User/settings.json delays Cursor extension updates", check.Status())
 
 	home = t.TempDir()
-	writeFile(t, filepath.Join(home, "Library", "Application Support", "Code", "User", "settings.json"), `{"extensions.autoUpdateDelay": 168}`)
+	writeFile(t, filepath.Join(home, "Library", "Application Support", "Code", "User", "settings.json"), `{"extensions.autoUpdateDelay": 48}`)
 	check = testEditorExtensionsSupplyChain(home, "darwin", nil)
 
 	require.NoError(t, check.Run())
