@@ -29,7 +29,7 @@ workflows:
         - 'actions/setup-go@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'azure/artifact-signing-action@v1.2.0'
-        - 'crazy-max/ghaction-import-gpg@v7.0.0'
+        - 'crazy-max/ghaction-import-gpg@v7.1.0'
         - 'goreleaser/goreleaser-action@v7.3.0'
         - 'ryand56/r2-upload-action@v1.5'
         - 'softprops/action-gh-release@v3.0.5'
@@ -119,9 +119,9 @@ dependencies:
         commit: 'sha1-3dc140bfc76c49fbd4dd958429132e3746bcb086'
         owner_id: 36824654
         repo_id: 212301524
-    'crazy-max/ghaction-import-gpg@v7.0.0':
-        ref: 'v7.0.0'
-        commit: 'sha1-2dc316deee8e90f13e1a351ab510b4d5bc0c82cd'
+    'crazy-max/ghaction-import-gpg@v7.1.0':
+        ref: 'v7.1.0'
+        commit: 'sha1-a5df6135843fedd691afbe38f541d68ee155b7fb'
         owner_id: 1951866
         repo_id: 260488959
     'dependabot/fetch-metadata@v3.1.0':
