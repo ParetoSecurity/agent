@@ -32,7 +32,7 @@ workflows:
         - 'crazy-max/ghaction-import-gpg@v7.1.0'
         - 'goreleaser/goreleaser-action@v7.3.0'
         - 'ryand56/r2-upload-action@v1.5'
-        - 'softprops/action-gh-release@v3.0.6'
+        - 'softprops/action-gh-release@v3.1.0'
     '.github/workflows/scorecard.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
@@ -176,9 +176,9 @@ dependencies:
         commit: 'sha1-244f1f6f4d1d0d14f89e79a73dab1219eabb5228'
         owner_id: 23195997
         repo_id: 63625434
-    'softprops/action-gh-release@v3.0.6':
-        ref: 'v3.0.6'
-        commit: 'sha1-76df9a0d4636bcedaa4271df5a97749b18adabf5'
+    'softprops/action-gh-release@v3.1.0':
+        ref: 'v3.1.0'
+        commit: 'sha1-b8fc24e13ab96efed5a0dd7ec0e96411a26065e3'
         owner_id: 2242
         repo_id: 204253808
     'teamniteo/go-coverage-report@v3':
