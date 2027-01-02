@@ -41,10 +41,15 @@ func EnrollDevice(inviteID string, host string) error {
 		return errors.New("invite ID is required")
 	}
 
-	// Use provided host or default
+	// Only debug builds may enroll against a host other than Pareto Cloud.
+	// https://github.com/teamniteo/pareto/issues/863
 	enrollURL := defaultReportURL
 	if host != "" {
-		enrollURL = host
+		if hostOverrideAllowed {
+			enrollURL = host
+		} else {
+			log.Warn("ignoring host override, it is only honored in debug builds")
+		}
 	}
 
 	// Get current device info
