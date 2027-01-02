@@ -4,9 +4,9 @@
 package main
 
 import (
-	"fmt"
 	"log/slog"
 
+	"github.com/ParetoSecurity/agent/shared"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -33,14 +33,7 @@ func createLinkApp(inviteID, host string) *application.App {
 		},
 	})
 
-	// Build the URL with query parameters for the Elm app
-	windowURL := "/"
-	if inviteID != "" {
-		windowURL = fmt.Sprintf("/?inviteId=%s", inviteID)
-		if host != "" {
-			windowURL = fmt.Sprintf("%s&host=%s", windowURL, host)
-		}
-	}
+	windowURL := shared.LinkWindowURL(inviteID, host)
 
 	// Create the main window
 	app.Window.NewWithOptions(application.WebviewWindowOptions{

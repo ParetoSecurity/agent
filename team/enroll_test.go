@@ -35,6 +35,10 @@ func TestExtractTeamIDFromAuth(t *testing.T) {
 }
 
 func TestEnrollDevice(t *testing.T) {
+	if hostOverrideAllowed {
+		t.Skip("covers release builds")
+	}
+
 	defer gock.Off()
 
 	// Save original config
@@ -59,16 +63,19 @@ func TestEnrollDevice(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
-	t.Run("custom host", func(t *testing.T) {
-		gock.New("https://custom.api.com").
+	t.Run("host override ignored by default", func(t *testing.T) {
+		// The old runtime opt-in must no longer work.
+		t.Setenv("PARETO_ALLOW_HOST_OVERRIDE", "1")
+		gock.New("https://cloud.paretosecurity.com").
 			Post("/api/v1/team/enroll").
 			Reply(200).
 			JSON(map[string]string{
 				"auth": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0ZWFtX2lkIjoidGVzdC10ZWFtLTEyMyIsInN1YiI6InVzZXJAZXhhbXBsZS5jb20ifQ.signature",
 			})
 
-		err := EnrollDevice("test-invite-123", "https://custom.api.com")
+		err := EnrollDevice("test-invite-123", "http://attacker.example.com")
 		assert.NoError(t, err)
+		assert.Equal(t, "https://cloud.paretosecurity.com", shared.Config.TeamAPI)
 	})
 
 	t.Run("empty invite ID", func(t *testing.T) {
